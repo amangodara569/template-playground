@@ -176,6 +176,45 @@ describe('StartView', () => {
     expect(useDesignV2Store.getState().view).toBe(FIRST_STEP);
   });
 
+  it('does not switch templates if the active template is replaced while the confirmation dialog is open', async () => {
+    const [current, next] = START_SAMPLES;
+    const currentSample = SAMPLES.find((sample) => sample.NAME === current.sampleName)!;
+    const originalRebuild = useAppStore.getState().rebuild;
+    useAppStore.setState({
+      sampleName: currentSample.NAME,
+      editorValue: `${currentSample.TEMPLATE}\nAn unsaved edit`,
+      editorModelCto: currentSample.MODEL,
+      editorAgreementData: JSON.stringify(currentSample.DATA, null, 2),
+      editorLogicTs: currentSample.LOGIC ?? '',
+      rebuild: vi.fn().mockResolvedValue(undefined),
+    });
+
+    try {
+      render(<StartView />);
+
+      fireEvent.click(screen.getByRole('button', { name: START.openLabel(next.name) }));
+      expect(await screen.findByRole('dialog')).toBeInTheDocument();
+
+      // Replace the template while the dialog is open, bumping templateGeneration.
+      await useAppStore.getState().loadImportedTemplate({
+        name: 'Externally loaded template',
+        templateMarkdown: playground.TEMPLATE,
+        modelCto: playground.MODEL,
+        data: JSON.stringify(playground.DATA, null, 2),
+      });
+
+      fireEvent.click(screen.getByRole('button', { name: START.confirmSwitch.ok }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(loadSample).not.toHaveBeenCalled();
+      expect(useDesignV2Store.getState().selectedTemplate).toBeNull();
+      expect(useDesignV2Store.getState().view).toBe(FIRST_STEP);
+      expect(useAppStore.getState().sampleName).toBe('Externally loaded template');
+    } finally {
+      useAppStore.setState({ rebuild: originalRebuild });
+    }
+  });
+
   it('asks before replacing sources when the current template has no known sample baseline', async () => {
     useAppStore.setState({ sampleName: 'Imported template' });
     render(<StartView />);

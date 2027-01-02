@@ -7,7 +7,7 @@ import SampleArt from "./SampleArt";
 import ImportTemplates from "./ImportTemplates";
 import { DeployView } from "./DeployView";
 import useDesignV2Store from "../../store/designV2Store";
-import useAppStore from "../../store/store";
+import useAppStore, { currentTemplateGeneration } from "../../store/store";
 import { usePickTemplate } from "./usePickTemplate";
 import { hasUnsavedTemplateChanges } from "../../utils/templateChanges";
 import { STEP_KEY, type DesignV2View } from "../../types/designV2.types";
@@ -153,12 +153,17 @@ export const StartView = () => {
     };
     const currentSample = app.samples.find((sample) => sample.NAME === app.sampleName);
     if (hasUnsavedTemplateChanges(app, currentSample)) {
+      // Re-check after confirmation so a template replaced while the dialog is open is not overwritten.
+      const generation = currentTemplateGeneration();
       void modal.confirm({
         title: START.confirmSwitch.title,
         content: START.confirmSwitch.content,
         okText: START.confirmSwitch.ok,
         cancelText: START.confirmSwitch.cancel,
-        onOk: load,
+        onOk: () => {
+          if (currentTemplateGeneration() !== generation) return;
+          load();
+        },
       });
       return;
     }

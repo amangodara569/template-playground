@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
+import { message } from 'antd';
 import AIConfigSection from '../../components/AIConfigSection';
 import useAppStore from '../../store/store';
 import * as fetchModelsModule from '../../utils/fetchModels';
@@ -159,5 +160,45 @@ describe('AIConfigSection', () => {
         apiKey: 'sk-openai-secret',
       }),
     );
+  });
+
+  it('uses message.useMessage() instead of static message calls for save and reset toasts', async () => {
+    const originalUseMessage = message.useMessage.bind(message);
+    const hookSuccess = vi.fn();
+    const hookInfo = vi.fn();
+    vi.spyOn(message, 'useMessage').mockImplementation((...args) => {
+      const [api, contextHolder] = originalUseMessage(...args);
+      const wrappedApi = {
+        ...api,
+        success: (...callArgs: Parameters<typeof api.success>) => {
+          hookSuccess(...callArgs);
+          return api.success(...callArgs);
+        },
+        info: (...callArgs: Parameters<typeof api.info>) => {
+          hookInfo(...callArgs);
+          return api.info(...callArgs);
+        },
+      };
+      return [wrappedApi, contextHolder];
+    });
+    const staticSuccess = vi.spyOn(message, 'success');
+    const staticInfo = vi.spyOn(message, 'info');
+
+    render(<AIConfigSection />);
+
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'llama3.2' } });
+    fireEvent.click(screen.getByRole('button', { name: /save configuration/i }));
+
+    await waitFor(() => {
+      expect(hookSuccess).toHaveBeenCalledWith('AI configuration saved.');
+    });
+    expect(staticSuccess).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: /reset configuration/i }));
+
+    await waitFor(() => {
+      expect(hookInfo).toHaveBeenCalledWith('AI configuration reset.');
+    });
+    expect(staticInfo).not.toHaveBeenCalled();
   });
 });

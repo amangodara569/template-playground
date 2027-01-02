@@ -35,6 +35,7 @@ const AIConfigSection = ({ onSaveSuccess }: AIConfigSectionProps): JSX.Element =
     aiConfig: state.aiConfig,
     setAIConfig: state.setAIConfig,
   }));
+  const [messageApi, messageContext] = message.useMessage();
 
   const [customEndpoint, setCustomEndpoint] = useState<string>(() => {
     if (aiConfig?.customEndpoint) return aiConfig.customEndpoint;
@@ -161,13 +162,13 @@ const AIConfigSection = ({ onSaveSuccess }: AIConfigSectionProps): JSX.Element =
     try {
       validatedEndpoint = validateCustomEndpoint(customEndpoint);
     } catch (err) {
-      void message.error(err instanceof Error ? err.message : 'Invalid base URL.');
+      void messageApi.error(err instanceof Error ? err.message : 'Invalid base URL.');
       return;
     }
 
     const trimmedModel = model.trim();
     if (!trimmedModel) {
-      void message.error('Please enter or select a model name.');
+      void messageApi.error('Please enter or select a model name.');
       return;
     }
 
@@ -192,7 +193,7 @@ const AIConfigSection = ({ onSaveSuccess }: AIConfigSectionProps): JSX.Element =
       includeDataContent: false,
     });
 
-    void message.success('AI configuration saved.');
+    void messageApi.success('AI configuration saved.');
     onSaveSuccess?.();
   };
 
@@ -212,7 +213,7 @@ const AIConfigSection = ({ onSaveSuccess }: AIConfigSectionProps): JSX.Element =
     setAvailableModels([]);
     setAIConfig(null);
 
-    void message.info('AI configuration reset.');
+    void messageApi.info('AI configuration reset.');
   };
 
   const currentOrigin =
@@ -222,7 +223,9 @@ const AIConfigSection = ({ onSaveSuccess }: AIConfigSectionProps): JSX.Element =
   const canSave = !endpointError && Boolean(model.trim());
 
   return (
-    <Form layout="vertical" onFinish={handleSave}>
+    <>
+      {messageContext}
+      <Form layout="vertical" onFinish={handleSave}>
       <Alert
         type="info"
         showIcon
@@ -332,6 +335,7 @@ const AIConfigSection = ({ onSaveSuccess }: AIConfigSectionProps): JSX.Element =
         </Button>
       </Space>
     </Form>
+    </>
   );
 };
 
